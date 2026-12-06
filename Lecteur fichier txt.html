@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+content="width=device-width, initial-scale=1">
+    <title>Ma conversation</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #d1d7db;
+            color: #111b21;
+        }
+
+        h1 {
+            margin: 0;
+            padding: 18px 24px;
+            background: #075e54;
+            color: white;
+            font-size: 22px;
+        }
+
+        h2 {
+            margin: 0;
+            padding: 14px 18px;
+            background: #f0f2f5;
+            font-size: 17px;
+        }
+
+        #fichier {
+            padding: 12px 18px;
+            background: white;
+        }
+
+        #historique {
+            padding: 8px 18px;
+            background: white;
+        }
+
+        .ligne-historique {
+            display: flex;
+            gap: 8px;
+            margin: 8px 0;
+        }
+
+        .ligne-historique button {
+            border: 0;
+            border-radius: 8px;
+            padding: 9px 12px;
+            cursor: pointer;
+        }
+
+        #conversation {
+            min-height: 65vh;
+            max-width: 900px;
+            margin: 18px auto;
+            padding: 18px;
+            background: #efeae2;
+            border-radius: 10px;
+        }
+
+        .message {
+             width: fit-content;
+            max-width: 75%;
+            padding: 6px 8px 4px;
+            margin: 3px 0;
+            border-radius: 8px;
+            background: #fff;
+            box-shadow: 0 1px 1px #0002;
+            overflow-wrap: anywhere;
+            font-size: 14.2px;
+            line-height: 19px;
+        }
+
+        .moi {
+            background: #d9fdd3;
+            margin-left: auto;
+        }
+
+        .nom-message {
+            color: #e542a1;
+            font-size: 12.5px;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .texte-message {
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <h1>Ma conversation</h1>
+    <input id="fichier" type="file" accept=".txt">
+    <label for="nomMoi">Je lis à la place de :</label>
+    <select id="nomMoi">
+        <option value="">Choisis un nom</option></select>
+
+    <h2>Dernière conversation</h2>
+    <div id="historique"></div>
+    
+    <div id="conversation"></div>
+
+
+
+    <script>
+        const boutonFichier = document.querySelector("#fichier");
+        const conversation = document.querySelector("#conversation");
+        const historique = document.querySelector("#historique");
+        const choixNom = document.querySelector("#nomMoi");
+
+        let texteActuel = "";
+
+        let conversations = JSON.parse(
+            localStorage.getItem("mesConversations") || "[]"
+        );
+        
+        function sauvegarder() {
+            localStorage.setItem("mesConversations", JSON.stringify(conversations));
+        }
+
+        function afficherConversation(texte) {
+            texteActuel = texte;
+            const noms = new Set();
+
+            for(const ligne of texte.split(/\r?\n/)) {
+                const resultat = ligne.match(/^(?:\[[^\]]+\]\s*|.*? - )([^:]+):\s*(.*)$/);
+                if (resultat) {
+                    noms.add(resultat[1].trim());
+                }
+            }
+
+            choixNom.replaceChildren(new Option("Choisis un nom", ""));
+
+            for (const nom of noms) {
+                choixNom.add(new Option(nom, nom));
+            }
+
+            afficherBulles()
+        }
+
+        function afficherBulles() {
+            conversation.replaceChildren();
+
+            for (const ligne of texteActuel.split(/\r?\n/)) {
+                if (!ligne.trim()) continue;
+
+                    const resultat = ligne.match(/^(?:\[[^\]]+\]\s*|.*? - )([^:]+):\s?(.*)$/);
+                    
+                    const bulle = document.createElement("p");
+                    bulle.className = "message";
+
+                    if (resultat) {
+                        const nom = resultat[1].trim();
+                        const texteMessage = resultat[2];
+
+                        if (nom === choixNom.value) {
+                            bulle.classList.add("moi");
+                        } else {
+                            const nomElement = document.createElement("div");
+                            nomElement.className = "nommessage";
+                            nomElement.textContent = nom;
+                            bulle.append(nomElement);
+                        }
+
+                        const texteElement = document.createElement("div");
+                        texteElement.className = "texte-message";
+                        texteElement.textContent = texteMessage;
+                        bulle.append(texteElement);
+                    } else {
+                        bulle.textContent = ligne;
+                    }
+
+                    conversation.append(bulle);
+                }
+            }
+
+        choixNom.addEventListener("change", afficherBulles);
+
+        function afficherHistorique() {
+            historique.replaceChildren();
+
+            conversations.forEach((element, index) => {
+            const ligne = document.createElement("div");
+            ligne.className = "ligne-historique";
+
+            const ouvrir = document.createElement("button");
+            ouvrir.textContent = element.nom;
+            ouvrir.addEventListener("click", () => {
+                texteActuel = element.texte;
+                afficherConversation(element.texte);
+            });
+
+            const supprimer = document.createElement("button");
+            supprimer.textContent = "🗑️";
+            supprimer.type = "button";
+            supprimer.setAttribute("aria-label", "Supprimer " + element.nom);
+            supprimer.addEventListener("click", () => {
+                const confirmation = window.confirm("Veux-tu vraiment supprimer « " + element.nom + " » ?"
+            );
+
+            if (confirmation) {
+                conversations.splice(index, 1);
+                sauvegarder();
+                afficherHistorique();
+            }
+        });
+        
+            const telecharger = document.createElement("button");
+            telecharger.textContent = "⬇️";
+            telecharger.setAttribute("aria-label", "Télécharger " + element.nom);
+
+            telecharger.addEventListener("click", () => {
+                const fichier = new Blob([element.texte], { type: "text/plain;charset=utf-8" 
+                });
+
+                const lien = document.createElement("a");
+                lien.href = URL.createObjectURL(fichier);
+                lien.download = element.nom;
+                lien.click();
+                URL.revokeObjectURL(lien.href);
+            });
+            ligne.append(ouvrir, telecharger, supprimer);
+            historique.append(ligne);
+        });
+    }
+    boutonFichier.addEventListener("change", async () => {
+        const fichier = boutonFichier.files[0];
+        if (!fichier) return;
+
+        const texte = await fichier.text();
+
+        conversations.unshift({
+            nom: fichier.name,
+            texte: texte 
+        });
+
+        conversations = conversations.slice(0, 10);
+
+        sauvegarder();
+        afficherHistorique();
+        afficherConversation(texte);
+    });
+
+    afficherHistorique();
+
+        </script>
+    </body>
+    </html>
